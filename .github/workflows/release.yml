@@ -1,0 +1,35 @@
+name: Release
+# Pubblica una release partendo da una bozza: stesso file, titolo e note.
+on:
+  workflow_dispatch:
+    inputs:
+      bozza:
+        description: Tag della bozza
+        required: true
+      tag:
+        description: Tag della release
+        required: true
+      sha256:
+        description: SHA-256 di MiningSim.zip
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BOZZA: ${{ inputs.bozza }}
+      TAG: ${{ inputs.tag }}
+      SHA: ${{ inputs.sha256 }}
+    steps:
+      - run: |
+          set -euo pipefail
+          gh release download "$BOZZA" --pattern MiningSim.zip
+          echo "$SHA  MiningSim.zip" | sha256sum --check
+          gh release view "$BOZZA" --json body --jq .body > note.md
+          titolo=$(gh release view "$BOZZA" --json name --jq .name)
+          gh release create "$TAG" MiningSim.zip --title "$titolo" --notes-file note.md --latest --target main
+          gh release delete "$BOZZA" --yes
